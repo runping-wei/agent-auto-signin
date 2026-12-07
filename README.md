@@ -4,7 +4,7 @@
 
 **把每天挨个打开办公 Agent 点签到领 Token，变成一个自动任务。**
 
-[![License](https://img.shields.io/github/license/Hiwoniu/agent-auto-signin)](LICENSE)
+[![License](https://img.shields.io/github/license/runping-wei/agent-auto-signin)](LICENSE)
 
 [快速开始](#快速开始) · [支持的平台](#支持的平台) · [接入指南](接入指南-ZCode-20261206.md) · [常见问题](#常见问题)
 
@@ -25,7 +25,7 @@ WorkBuddy、Qoder、豆包、TRAE、WPS 灵犀、百度搭子、MiniMax Code、L
 | --- | --- | --- | --- |
 | 每天领各家办公 Agent 的免费 Token | 八九个软件，一个个打开、找入口、点签到；一忙就忘，Qoder 的 Credits 30 天失效，WorkBuddy 连续签到断一天重新算 | 每天 09:30 起自动领，每家单独报一个结果 | 每天那一轮手动签到，不用再做 |
 
-活动会变。百度搭子和千问办公是限时活动，以客户端里看到的为准；各家积分单位不一样，不能互换，也不能拿来比大小。
+活动会变。百度搭子是限时活动（进行中）；千问办公每日 200 积分与 Qoder 国内版每轮 100 Credits 两项活动均已结束（脚本每天照常探测，平台恢复后自动续领）。各家积分单位不一样，不能互换，也不能拿来比大小。
 
 ## 快速开始
 
@@ -34,7 +34,7 @@ WorkBuddy、Qoder、豆包、TRAE、WPS 灵犀、百度搭子、MiniMax Code、L
 **用 WorkBuddy（跑完会直接把结果告诉你）：** 左侧点「定时任务」，右上角点「新建 → 从对话新建」，发这句话：
 
 ```text
-帮我创建一个定时任务：先读取这个 README，完成部署，https://github.com/Hiwoniu/agent-auto-signin 设置定时任务
+帮我创建一个定时任务：先读取这个 README，完成部署，https://github.com/runping-wei/agent-auto-signin 设置定时任务
 ```
 
 **用别的 Agent：** 把仓库地址和下面这段话一起发给它：
@@ -50,7 +50,7 @@ Agent 汇报完这四件事，就说明装好了：本地自检的结果、每�
 想自己动手，从 clone 到看到第一个结果（macOS / Linux，需要 Python 3.10+）：
 
 ```sh
-git clone https://github.com/Hiwoniu/agent-auto-signin.git
+git clone https://github.com/runping-wei/agent-auto-signin.git
 cd agent-auto-signin
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements-doubao.txt
@@ -78,9 +78,9 @@ python3 -m venv .venv
 | --- | --- | --- |
 | `workbuddy` | [WorkBuddy 国内版](https://www.codebuddy.cn/work)，桌面端已登录 | 先查再领，只处理签到 |
 | `doubao` | [豆包／豆包工作](https://www.doubao.com/)，使用 macOS 或 Windows 豆包电脑版登录态；同一账号在豆包和豆包工作共用签到进度 | 每天只跑一次；有完成勾则跳过 |
-| `qoder-cn` | [Qoder 国内版](https://docs.qoder.cn/events/100credits)，桌面端已登录 | UTC+8 每日 10:00 开放，当前活动每轮 100 Credits |
+| `qoder-cn` | [Qoder 国内版](https://docs.qoder.cn/events/100credits)，桌面端已登录 | UTC+8 每日 10:00 开放，活动期每轮 100 Credits；**本轮活动已于 2026-11 结束，任务每天照常探测，平台恢复后自动续领** |
 | `dumate` | [百度搭子](https://www.dumate.cn/)，在 DuMate 选个人账号 | 读取客户端保存的登录态直连接口，无需打开客户端；本机验证本轮 500 积分，限时活动 |
-| `qwenwork` | [千问办公国际版](https://qwenwork.ai/)，网页版个人工作区 | 访问已登录工作区；官方称每日登录赠送 200 积分（限时），访问成功与到账分开报告 |
+| `qwenwork` | [千问办公国际版](https://qwenwork.ai/)，网页版个人工作区 | 访问已登录工作区；官方曾称每日登录赠送 200 积分（限时），**该活动现已结束，当前无可领积分** |
 | `wps-lingxi` | [WPS 灵犀](https://www.lingxi.cn/docs)，独立桌面客户端 | 读取客户端保存的登录态直连任务中心，无需打开客户端；连续签到第 7 天起 200 智点 |
 | `trae-cn` | [TRAE 国内版](https://www.trae.cn/download)，桌面端 Work 界面 | 读取客户端保存的登录态直连签到接口，无需打开客户端；额度以账户页面为准 |
 | `qoder-global` | [Qoder 国际版](https://docs.qoder.com/zh/events/100credits)，桌面端已登录 | 使用国际版的独立 macOS 或 Windows 登录态，只处理每日 100 Credits；UTC+8 10:00 开放 |
@@ -304,7 +304,7 @@ tail -n 20 "${XDG_STATE_HOME:-$HOME/.local/state}/agent-auto-signin/daily.jsonl"
 <details>
 <summary>Windows 和 Linux 能用吗？</summary>
 
-能装上，支持的平台比 macOS 少（见[各系统支持范围](#各系统支持范围)），而且这两个系统的路径还没有用真实账号跑通。目前只在 Mac 上用作者自己的账号实际跑过。
+能装上，支持的平台比 macOS 少（见[各系统支持范围](#各系统支持范围)），而且这两个系统的路径还没有用真实账号跑通。上游九个平台仅上游作者在 Mac 上实际跑过；扩展的 MiniMax / AutoClaw / Loomy 三平台在 Mac 上每日实测。
 
 </details>
 
