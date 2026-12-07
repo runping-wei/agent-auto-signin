@@ -4,19 +4,20 @@
 
 **把每天挨个打开办公 Agent 点签到领 Token，变成一个自动任务。**
 
-[![GitHub stars](https://img.shields.io/github/stars/Hiwoniu/agent-auto-signin?style=social)](https://github.com/Hiwoniu/agent-auto-signin/stargazers) [![License](https://img.shields.io/github/license/Hiwoniu/agent-auto-signin)](LICENSE) [![公众号](https://img.shields.io/badge/%E5%85%AC%E4%BC%97%E5%8F%B7-%E5%90%91%E6%98%8E-07C160?logo=wechat&logoColor=white)](#关注向明)
+[![License](https://img.shields.io/github/license/Hiwoniu/agent-auto-signin)](LICENSE)
 
-[快速开始](#快速开始) · [支持的平台](#支持的平台) · [交给 Agent 部署](#交给-agent从拿到代码到部署) · [配套文章](#配套文章) · [关注向明](#关注向明)
+[快速开始](#快速开始) · [支持的平台](#支持的平台) · [组内接入指南](组内接入指南-ZCode-20261206.md) · [常见问题](#常见问题)
 
 </div>
 
-> 📮 配套教程和后续更新发在公众号「向明」，微信搜一搜「向明」即可关注。
+> **组内扩展版**：基于 [@Hiwoniu/agent-auto-signin](https://github.com/Hiwoniu/agent-auto-signin)（MIT）扩展，新增 **MiniMax Code / AutoClaw（智谱）/ Loomy** 三平台适配。
+> **组内部署请优先读[《组内接入指南》](组内接入指南-ZCode-20261206.md)**：各平台客户端要求、定时任务安装（组内统一每日 12:00）与结果查看方法都在里面；本 README 其余部分沿用上游说明，排程描述（09:30/10:05）指上游默认值，组内以指南为准。
 
 WorkBuddy、Qoder、豆包、TRAE、WPS 灵犀、百度搭子、MiniMax Code、Loomy……每家都在送免费 Token，叫法不一样（积分、Credits、智点），规矩都一样：每天得自己去点一下。
 
 ![每天要点的签到](output/daily-signin-poster.png)
 
-装好之后，每天北京时间 09:30 起，它用你本机已有的登录去各家把当天的领了，不用打开这些软件，也不用守在电脑前。下面是 2026 年 11 月 12 日在 Mac 上用作者自己账号实跑的结果：
+装好之后，每天定时（上游默认北京时间 09:30 起；**组内按接入指南统一为 12:00**），它用你本机已有的登录去各家把当天的领了，不用打开这些软件，也不用守在电脑前。下面是 2026 年 11 月 12 日在 Mac 上用作者自己账号实跑的结果：
 
 ![11 月 12 日实跑结果](assets/run-result-20261112.png)
 
@@ -356,37 +357,11 @@ Windows 上改用 `.\.venv\Scripts\python.exe -m unittest discover -s tests -q`�
 
 - WorkBuddy 和 Qoder CN 适配来自 [88lin/workbuddy-auto-signin](https://github.com/88lin/workbuddy-auto-signin/tree/34048c1b9636c5a03af580d5e9221c8bbe0c1e6c)，保留 [MIT 许可](licenses/workbuddy-auto-signin.txt)。
 - 豆包活动入口和 macOS 登录态格式参考 [tututashu/doubao-auto-checkin](https://github.com/tututashu/doubao-auto-checkin/tree/d83914fc0cc9ec7b2d55904eca4a6bb8a54a0aef)，保留 [MIT 许可](licenses/doubao-auto-checkin.txt)。
+- MiniMax / AutoClaw / Loomy 三平台适配与测试为本仓库 2026-12 组内扩展（全套 233 个用例）。
 
-## 配套文章
+## 致谢与上游
 
-<!-- 文章发布后把下面一行改成带链接的写法，并取消注释：
-- [我做了一个可以自动帮你领免费Token的工具，免费给大家用](公众号文章链接)
--->
-
-- 《我做了一个可以自动帮你领免费Token的工具，免费给大家用》，发在公众号「向明」
-
-更多用 Agent 干活的实战：
-
-- [千万别让Agent猜，这坑我们踩了4轮｜微信流App（附提示词）](https://mp.weixin.qq.com/s/kpetfZEERUY2NpZBJHPZZQ)：6 小时做完微信流 iOS App 的分工复盘，本项目“验不了的就写没验”的规矩出自这里
-- [JEV 案例库上线 10 天，3.7 万人访问](https://mp.weixin.qq.com/s/8Io6t-gmG4KV5pR2248gEg)：一个人加一个桌面 Agent，用定时任务把案例库持续更新起来
-
-## 关注向明
-
-我是向明，一个 AI 博主。用 AI 提效，减少繁杂的事情，多关注生活。分享的飞书教程获得过 10W+ 阅读。
-
-新项目、实战复盘和提示词会先发在公众号，微信扫码或搜一搜「向明」：
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/wechat-search-qr.png">
-    <img src="assets/wechat-search-qr-green.png" alt="微信扫码或搜一搜：向明" width="480">
-  </picture>
-</p>
-
-- 还在用别的送 Token 的 Agent？提个 Issue 告诉我，我看看能不能加进去
-- GitHub：[@Hiwoniu](https://github.com/Hiwoniu)
-
-如果它帮你省下了时间，点个 ⭐ Star，让更多人看到它。
+- 上游项目：[@Hiwoniu/agent-auto-signin](https://github.com/Hiwoniu/agent-auto-signin)（MIT）。本仓库只做平台扩展，未改动原有平台的适配逻辑；给上游提需求（新平台适配等）请去上游仓库提 Issue，组内新平台需求找本仓库 Owner。
 
 ## License
 
