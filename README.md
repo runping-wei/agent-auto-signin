@@ -343,7 +343,7 @@ tail -n 20 "${XDG_STATE_HOME:-$HOME/.local/state}/agent-auto-signin/daily.jsonl"
 
 </details>
 
-## 测试和来源
+## 测试
 
 ```sh
 .venv/bin/python -m unittest discover -s tests -q
@@ -351,13 +351,12 @@ tail -n 20 "${XDG_STATE_HOME:-$HOME/.local/state}/agent-auto-signin/daily.jsonl"
 
 Windows 上改用 `.\.venv\Scripts\python.exe -m unittest discover -s tests -q`。浏览器测试使用本地模拟页面；其余测试使用合成数据，不会替真实账号领积分。
 
+## 致谢与来源
+
+- 上游项目：[@Hiwoniu/agent-auto-signin](https://github.com/Hiwoniu/agent-auto-signin)（MIT）。本仓库只做平台扩展，未改动原有平台的适配逻辑；给上游提需求（新平台适配等）请去上游仓库提 Issue，新平台需求或问题找本仓库 Owner。
 - WorkBuddy 和 Qoder CN 适配来自 [88lin/workbuddy-auto-signin](https://github.com/88lin/workbuddy-auto-signin/tree/34048c1b9636c5a03af580d5e9221c8bbe0c1e6c)，保留 [MIT 许可](licenses/workbuddy-auto-signin.txt)。
 - 豆包活动入口和 macOS 登录态格式参考 [tututashu/doubao-auto-checkin](https://github.com/tututashu/doubao-auto-checkin/tree/d83914fc0cc9ec7b2d55904eca4a6bb8a54a0aef)，保留 [MIT 许可](licenses/doubao-auto-checkin.txt)。
 - MiniMax / AutoClaw / Loomy 三平台适配与测试为本仓库 2026-12 扩展（全套 233 个用例）。
-
-## 致谢与上游
-
-- 上游项目：[@Hiwoniu/agent-auto-signin](https://github.com/Hiwoniu/agent-auto-signin)（MIT）。本仓库只做平台扩展，未改动原有平台的适配逻辑；给上游提需求（新平台适配等）请去上游仓库提 Issue，新平台需求或问题找本仓库 Owner。
 
 ## License
 
