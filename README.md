@@ -6,18 +6,18 @@
 
 [![License](https://img.shields.io/github/license/Hiwoniu/agent-auto-signin)](LICENSE)
 
-[快速开始](#快速开始) · [支持的平台](#支持的平台) · [组内接入指南](组内接入指南-ZCode-20261206.md) · [常见问题](#常见问题)
+[快速开始](#快速开始) · [支持的平台](#支持的平台) · [组接入指南](接入指南-ZCode-20261206.md) · [常见问题](#常见问题)
 
 </div>
 
-> **组内扩展版**：基于 [@Hiwoniu/agent-auto-signin](https://github.com/Hiwoniu/agent-auto-signin)（MIT）扩展，新增 **MiniMax Code / AutoClaw（智谱）/ Loomy** 三平台适配。
-> **组内部署请优先读[《组内接入指南》](组内接入指南-ZCode-20261206.md)**：各平台客户端要求、定时任务安装（组内统一每日 12:00）与结果查看方法都在里面；本 README 其余部分沿用上游说明，排程描述（09:30/10:05）指上游默认值，组内以指南为准。
+> **扩展版**：基于 [@Hiwoniu/agent-auto-signin](https://github.com/Hiwoniu/agent-auto-signin)（MIT）扩展，新增 **MiniMax Code / AutoClaw（智谱）/ Loomy** 三平台适配。
+> **部署请优先读[《组接入指南》](接入指南-ZCode-20261206.md)**：各平台客户端要求、定时任务安装（统一每日 12:00）与结果查看方法都在里面；本 README 其余部分沿用上游说明，排程描述（09:30/10:05）指上游默认值，以指南为准。
 
 WorkBuddy、Qoder、豆包、TRAE、WPS 灵犀、百度搭子、MiniMax Code、Loomy……每家都在送免费 Token，叫法不一样（积分、Credits、智点），规矩都一样：每天得自己去点一下。
 
 ![每天要点的签到](output/daily-signin-poster.png)
 
-装好之后，每天定时（上游默认北京时间 09:30 起；**组内按接入指南统一为 12:00**），它用你本机已有的登录去各家把当天的领了，不用打开这些软件，也不用守在电脑前。下面是 2026 年 11 月 12 日在 Mac 上用作者自己账号实跑的结果：
+装好之后，每天定时（上游默认北京时间 09:30 起；**推荐按接入指南统一为 12:00**），它用你本机已有的登录去各家把当天的领了，不用打开这些软件，也不用守在电脑前。下面是 2026 年 11 月 12 日在 Mac 上用作者自己账号实跑的结果：
 
 ![11 月 12 日实跑结果](assets/run-result-20261112.png)
 
@@ -357,11 +357,11 @@ Windows 上改用 `.\.venv\Scripts\python.exe -m unittest discover -s tests -q`�
 
 - WorkBuddy 和 Qoder CN 适配来自 [88lin/workbuddy-auto-signin](https://github.com/88lin/workbuddy-auto-signin/tree/34048c1b9636c5a03af580d5e9221c8bbe0c1e6c)，保留 [MIT 许可](licenses/workbuddy-auto-signin.txt)。
 - 豆包活动入口和 macOS 登录态格式参考 [tututashu/doubao-auto-checkin](https://github.com/tututashu/doubao-auto-checkin/tree/d83914fc0cc9ec7b2d55904eca4a6bb8a54a0aef)，保留 [MIT 许可](licenses/doubao-auto-checkin.txt)。
-- MiniMax / AutoClaw / Loomy 三平台适配与测试为本仓库 2026-12 组内扩展（全套 233 个用例）。
+- MiniMax / AutoClaw / Loomy 三平台适配与测试为本仓库 2026-12 扩展（全套 233 个用例）。
 
 ## 致谢与上游
 
-- 上游项目：[@Hiwoniu/agent-auto-signin](https://github.com/Hiwoniu/agent-auto-signin)（MIT）。本仓库只做平台扩展，未改动原有平台的适配逻辑；给上游提需求（新平台适配等）请去上游仓库提 Issue，组内新平台需求找本仓库 Owner。
+- 上游项目：[@Hiwoniu/agent-auto-signin](https://github.com/Hiwoniu/agent-auto-signin)（MIT）。本仓库只做平台扩展，未改动原有平台的适配逻辑；给上游提需求（新平台适配等）请去上游仓库提 Issue，新平台需求或问题找本仓库 Owner。
 
 ## License
 
