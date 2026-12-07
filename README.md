@@ -12,7 +12,7 @@
 
 > 📮 配套教程和后续更新发在公众号「向明」，微信搜一搜「向明」即可关注。
 
-WorkBuddy、Qoder、豆包、TRAE、WPS 灵犀、百度搭子……每家都在送免费 Token，叫法不一样（积分、Credits、智点），规矩都一样：每天得自己去点一下。
+WorkBuddy、Qoder、豆包、TRAE、WPS 灵犀、百度搭子、MiniMax Code、Loomy……每家都在送免费 Token，叫法不一样（积分、Credits、智点），规矩都一样：每天得自己去点一下。
 
 ![每天要点的签到](output/daily-signin-poster.png)
 
@@ -88,20 +88,23 @@ python3 -m venv .venv
 | `trae-cn` | [TRAE 国内版](https://www.trae.cn/download)，桌面端 Work 界面 | 读取客户端保存的登录态直连签到接口，无需打开客户端；额度以账户页面为准 |
 | `qoder-global` | [Qoder 国际版](https://docs.qoder.com/zh/events/100credits)，桌面端已登录 | 使用国际版的独立 macOS 或 Windows 登录态，只处理每日 100 Credits；UTC+8 10:00 开放 |
 | `workbuddy-global` | [WorkBuddy 国际版](https://www.workbuddy.ai/pricing/)，可与国内版并存 | 提示活跃要求：当天在客户端发起至少一条对话，次日平台发放；脚本不发对话 |
+| `minimax` | [MiniMax Code](https://www.minimaxi.com/)，需先执行一次 `agent_signin.py login minimax` | 每天签到领积分；7 天一轮，普通日 400 积分，第 4、7 天 1000 积分 |
+| `autoclaw` | AutoClaw（智谱桌面客户端），macOS 客户端已登录 | 客户端每天首次启动自动领取；脚本只读本地令牌直连签到接口，钥匙串首次读取需在弹窗允许一次 |
+| `loomy` | [Loomy](https://loomy.xunfei.cn/)，桌面端已登录 | 读取客户端保存的会话直连积分接口，无需打开客户端；每天签到 5000 积分 |
 
 奖励随活动和账号权益变化，以客户端为准。
 
-豆包、WorkBuddy 国内版、Qoder 国内版、百度搭子、WPS 灵犀、TRAE 国内版和 Qoder 国际版已用真实登录态检查。除千问办公外，脚本在客户端关闭时也能运行：首次登录仍由客户端或网页完成，之后只读取本地登录态并直连接口。返回 `NO_AUTH` 时先重新登录一次。勿把手机号、邮箱、验证码和登录文件放进项目。
+豆包、WorkBuddy 国内版、Qoder 国内版、百度搭子、WPS 灵犀、TRAE 国内版、Qoder 国际版、MiniMax Code 和 Loomy 已用真实登录态检查。除千问办公外，脚本在客户端关闭时也能运行：首次登录仍由客户端或网页完成，之后只读取本地登录态并直连接口。返回 `NO_AUTH` 时先重新登录一次。勿把手机号、邮箱、验证码和登录文件放进项目。
 
 ### 各系统支持范围
 
 | 系统 | `run all` 默认包含 | 定时方式 |
 | --- | --- | --- |
-| macOS | 平台表中的全部九项 | 当前用户的 launchd |
-| Windows | WorkBuddy 国内版、豆包、Qoder 两版、千问办公 | Windows 任务计划程序 |
-| Linux | WorkBuddy 国内版（CodeBuddy CLI 登录态）、千问办公 | systemd 用户定时器 |
+| macOS | 平台表中的全部平台 | 当前用户的 launchd |
+| Windows | WorkBuddy 国内版、豆包、Qoder 两版、千问办公、MiniMax Code、Loomy | Windows 任务计划程序 |
+| Linux | WorkBuddy 国内版（CodeBuddy CLI 登录态）、千问办公、MiniMax Code | systemd 用户定时器 |
 
-Windows 和 Linux 的新增路径尚未在真实账号和目标系统上联调。豆包 Windows 支持 DPAPI 与 v10/v11 Cookie；v20 登录态暂不支持。WPS 灵犀、TRAE 国内版、百度搭子及 WorkBuddy 国际版当前没有 Windows/Linux 自动适配；可安装应用不等于可以自动领。Linux 的 Qoder 国内版只保留显式指定 `qoder-cn` 并已有 `QODER_TOKEN` 时的手动模式，默认定时不执行。不要从仓库、聊天或日志里传递令牌。
+Windows 和 Linux 的新增路径尚未在真实账号和目标系统上联调。豆包 Windows 支持 DPAPI 与 v10/v11 Cookie；v20 登录态暂不支持。WPS 灵犀、TRAE 国内版、百度搭子及 WorkBuddy 国际版当前没有 Windows/Linux 自动适配；可安装应用不等于可以自动领。AutoClaw 只在 macOS 适配。Loomy 的 Windows 登录文件路径按 Electron 默认目录处理，尚未在 Windows 实机验证。Linux 的 Qoder 国内版只保留显式指定 `qoder-cn` 并已有 `QODER_TOKEN` 时的手动模式，默认定时不执行。不要从仓库、聊天或日志里传递令牌。
 
 ### 是否需要打开客户端
 
@@ -118,10 +121,13 @@ Windows 和 Linux 的新增路径尚未在真实账号和目标系统上联调�
 | `trae-cn` | `Trae CN/User/globalStorage/storage.json` 的 `iCubeAuthInfo` 密文 | 解密后请求 `api.trae.cn` |
 | `qwenwork` | 项目自己的 Chromium 配置；配置登出时复用本机 Chrome 的千问会话 | 无头浏览器访问工作区 |
 | `workbuddy-global` | 客户端安装状态 | 不代领，只提示当天需要对话 |
+| `minimax` | 插件自己的 OAuth 会话 `minimax/oauth.json`；没有时只读复用 MiniMax Code 的 `~/.minimax/auth/*/*/mcode-public/auth.json` | 直接请求 `agent.minimax.cn` 的签到接口 |
+| `autoclaw` | `~/Library/Application Support/AutoClaw-official/accounts/*/account-credentials.enc` + 钥匙串 `AutoClaw Safe Storage` | 解密本地令牌后请求 `autoglm-api.zhipuai.cn` |
+| `loomy` | `~/Library/Application Support/loomy/auth-session.json` 的 `session`（Windows 为 `%APPDATA%\loomy`） | 请求头 `token` 直连 `loomy.xunfei.cn` 工作区积分接口 |
 
 因此后台任务不需要辅助功能权限，也不依赖客户端进程。首次登录、扫码、短信验证仍然必须由用户在客户端或浏览器里完成一次。客户端卸载后，WorkBuddy、Qoder、WPS 灵犀和 TRAE 的解密 runtime 或 Cookie 库会消失，脚本会返回 `NO_AUTH`。
 
-登录态本身会过期：TRAE 的 access token 约 12 天有效，到期后返回 `AUTH_REJECTED`；WPS 灵犀、百度搭子、豆包的 Cookie 和 WorkBuddy、Qoder 的令牌失效后返回 `NO_AUTH`。这时在对应客户端打开并完成一次登录即可，不需要为每次领取打开客户端。
+登录态本身会过期：TRAE 的 access token 约 12 天有效，到期后返回 `AUTH_REJECTED`；WPS 灵犀、百度搭子、豆包的 Cookie 和 WorkBuddy、Qoder 的令牌失效后返回 `NO_AUTH`。这时在对应客户端打开并完成一次登录即可，不需要为每次领取打开客户端。MiniMax Code 走的是另一套：脚本自己的会话过期后用 refresh token 自动续期，客户端的令牌只在还没过期时被读取，脚本不会回写客户端的登录文件，也不会替客户端续期。Loomy 的会话由桌面端维护，脚本只读不续期；退出登录后返回 `NO_AUTH`，重新登录桌面端即可。
 
 ## 交给 Agent：从拿到代码到部署
 
@@ -194,6 +200,14 @@ py -3 -m venv .venv
 ```sh
 .venv/bin/python agent_signin.py login qwenwork
 ```
+
+MiniMax Code 用的是设备码授权，不需要在浏览器里操作，只要在弹出的链接里确认一次即可。命令会打印验证链接和验证码，并在后台等待授权完成：
+
+```sh
+.venv/bin/python agent_signin.py login minimax
+```
+
+授权结果保存在脚本自己的 `minimax/oauth.json`（权限 0600），之后脚本自己用 refresh token 续期，不再依赖客户端是否运行。MiniMax Code 已经登录时，脚本也会只读复用它的登录态，因此这一步不是强制的；没有授权、客户端也没登录时才返回 `NO_AUTH`。
 
 ### 4. 手动试跑，确认结果再报成功
 
@@ -301,6 +315,27 @@ tail -n 20 "${XDG_STATE_HOME:-$HOME/.local/state}/agent-auto-signin/daily.jsonl"
 <summary>WorkBuddy 国际版为什么不自动领？</summary>
 
 它的奖励要求当天在客户端真的发起一次对话，脚本不替你发对话，只返回 `ACTIVITY_REQUIRED` 提醒你。
+
+</details>
+
+<details>
+<summary>MiniMax Code 的积分怎么算？</summary>
+
+一个 7 天一轮的签到：普通日 400 积分，第 4 天和第 7 天各 1000 积分。领到的积分会过期，`CLAIMED` 的报告里带有效期。奖励随活动调整，以客户端里看到的为准。
+
+</details>
+
+<details>
+<summary>Loomy 的积分怎么算？</summary>
+
+每天签到 5000 积分，北京时间 0 点重置，以接口返回的金额为准。部分账号领取时会要求一次安全验证（GT4），脚本不能代替，会返回 `VERIFICATION_REQUIRED`；在 Loomy 主窗口点一次签到即可，当天不会重复尝试，第二天再按正常流程试一次。如果每天都被要求验证，说明账号当前风控档位较高，需要每天在主窗口手动点一次。
+
+</details>
+
+<details>
+<summary>脚本会改 MiniMax Code 的登录文件吗？</summary>
+
+不会。脚本只读客户端的登录态，并且只用还没过期的那一份；续期只发生在脚本自己的会话文件上，不会让客户端的 refresh token 轮换掉、也不会把客户端的会话搞失效。
 
 </details>
 

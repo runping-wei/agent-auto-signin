@@ -8,7 +8,9 @@ import sys
 
 
 PLATFORMS = ("workbuddy", "doubao", "qoder-cn", "dumate", "qwenwork",
-             "wps-lingxi", "trae-cn", "qoder-global", "workbuddy-global")
+             "wps-lingxi", "trae-cn", "qoder-global", "workbuddy-global",
+             "minimax", "autoclaw", "loomy")
+LOGIN_PLATFORMS = ("qwenwork", "minimax")
 
 
 def supported_platforms(host=None):
@@ -16,9 +18,10 @@ def supported_platforms(host=None):
     if host == "darwin":
         return PLATFORMS
     if host == "win32":
-        return ("workbuddy", "doubao", "qoder-cn", "qwenwork", "qoder-global")
+        return ("workbuddy", "doubao", "qoder-cn", "qwenwork", "qoder-global",
+                "minimax", "loomy")
     if host.startswith("linux"):
-        return ("workbuddy", "qwenwork")
+        return ("workbuddy", "qwenwork", "minimax")
     return ()
 
 
@@ -74,6 +77,18 @@ def _invoke(platform, action):
                                    "当天需在国际版客户端发起至少一条对话，奖励次日发放")
         else:
             code, result = outcome("NOT_INSTALLED", "未找到 WorkBuddy 国际版客户端", 2)
+    elif platform == "minimax":
+        import minimax_signin
+
+        code, result = minimax_signin.run(action)
+    elif platform == "autoclaw":
+        import autoclaw_signin
+
+        code, result = autoclaw_signin.run(action)
+    elif platform == "loomy":
+        import loomy_signin
+
+        code, result = loomy_signin.run(action)
     else:
         code, result = outcome("UNSUPPORTED", "此平台尚未适配当前系统", 2)
     print(json.dumps(result, ensure_ascii=False))
@@ -102,19 +117,31 @@ def _run_one(platform, action):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="在本机查询或领取 Agent 每日签到奖励")
     parser.add_argument("action", choices=("status", "run", "doctor", "login"),
-                        help="status 查状态；run 执行领取；doctor 检查环境；login 配置千问办公网页登录")
+                        help="status 查状态；run 执行领取；doctor 检查环境；login 配置网页登录")
     parser.add_argument("platforms", nargs="+", choices=(*PLATFORMS, "all"))
     args = parser.parse_args(argv)
     if "all" in args.platforms and args.platforms != ["all"]:
         parser.error("all 不能和单个平台一起使用")
 
     if args.action == "login":
-        if args.platforms != ["qwenwork"]:
-            parser.error("login 仅适用于 qwenwork")
-        import qwenwork_signin
+        if len(args.platforms) != 1 or args.platforms[0] not in LOGIN_PLATFORMS:
+            parser.error(f"login 仅适用于 {'、'.join(LOGIN_PLATFORMS)}")
+        if args.platforms[0] == "qwenwork":
+            import qwenwork_signin
 
-        code, result = qwenwork_signin.run("login")
-        print(json.dumps({"platform": "qwenwork", **result}, ensure_ascii=False))
+            code, result = qwenwork_signin.run("login")
+        else:
+            import minimax_signin
+
+            try:
+                minimax_signin.login()
+            except minimax_signin.AuthError as exc:
+                code, result = minimax_signin.outcome("NO_AUTH", str(exc), 2)
+            except minimax_signin.ApiError as exc:
+                code, result = minimax_signin.outcome("ERROR", str(exc), 1)
+            else:
+                code, result = minimax_signin.outcome("OK", "MiniMax 登录态已保存")
+        print(json.dumps({"platform": args.platforms[0], **result}, ensure_ascii=False))
         return code
 
     platforms = supported_platforms() if args.platforms == ["all"] else dict.fromkeys(args.platforms)
