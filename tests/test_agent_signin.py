@@ -35,3 +35,38 @@ class UnifiedCommandTests(unittest.TestCase):
         post.assert_called_once_with(
             "https://example.test/v2/billing/meter/checkin-activity-status", {}, retry=True,
         )
+
+    def test_run_one_passes_through_structured_points(self):
+        def invoke(platform, action):
+            print(json.dumps({"result": "CLAIMED", "report": "ok",
+                              "points": {"amount": 400, "unit": "积分", "expires_at": "2027-01-06"}}))
+            return 0
+
+        with patch.object(agent_signin, "_invoke", side_effect=invoke):
+            code, row = agent_signin._run_one("minimax", "run")
+
+        self.assertEqual(code, 0)
+        self.assertEqual(row["points"], {"amount": 400, "unit": "积分", "expires_at": "2027-01-06"})
+
+    def test_run_one_omits_points_when_adapter_has_none(self):
+        def invoke(platform, action):
+            print(json.dumps({"result": "ALREADY", "report": "ok"}))
+            return 0
+
+        with patch.object(agent_signin, "_invoke", side_effect=invoke):
+            code, row = agent_signin._run_one("doubao", "run")
+
+        self.assertEqual(code, 0)
+        self.assertNotIn("points", row)
+
+    def test_workbuddy_already_report_carries_structured_points(self):
+        out = signin._already_report({"today_credit": 100, "streak_days": 66, "total_credits": 6600})
+
+        self.assertEqual(out["result"], "ALREADY")
+        self.assertEqual(out["points"], {"unit": "积分", "amount": 100, "balance": 6600})
+
+    def test_workbuddy_already_report_without_credit_data_omits_point_fields(self):
+        out = signin._already_report({})
+
+        self.assertEqual(out["result"], "ALREADY")
+        self.assertEqual(out["points"], {"unit": "积分"})

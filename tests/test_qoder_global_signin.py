@@ -25,6 +25,7 @@ class InternationalRewardTests(unittest.TestCase):
         with patch.object(qoder.time, "time", return_value=START + 600):
             code, out = qoder._check(api, "run")
         self.assertEqual((code, out["result"]), (0, "CLAIMED"))
+        self.assertEqual(out["points"], qoder._points(qoder._expires_at(START + 600)))
         api.claim.assert_called_once_with("daily", retry=False)
 
     def test_already_claimed_does_not_post(self):
@@ -33,6 +34,7 @@ class InternationalRewardTests(unittest.TestCase):
         with patch.object(qoder.time, "time", return_value=START + 600):
             code, out = qoder._check(api, "run")
         self.assertEqual((code, out["result"]), (0, "ALREADY"))
+        self.assertEqual(out["points"], qoder._points(qoder._expires_at(START)))
         api.claim.assert_not_called()
 
     def test_windows_uses_only_international_profile(self):

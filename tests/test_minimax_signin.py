@@ -49,6 +49,7 @@ class SigninResultTests(unittest.TestCase):
         with patch.object(minimax, "_api", api):
             code, out = minimax._check("token", "cn", "run")
         self.assertEqual((code, out["result"]), (0, "ALREADY"))
+        self.assertEqual(out["points"], {"amount": 400, "unit": "积分"})
         self.assertEqual([call.args[1] for call in api.call_args_list], ["GET"])
 
     def test_run_claims_the_daily_points(self):
@@ -57,6 +58,8 @@ class SigninResultTests(unittest.TestCase):
             code, out = minimax._check("token", "cn", "run")
         self.assertEqual((code, out["result"]), (0, "CLAIMED"))
         self.assertIn("400", out["report"])
+        self.assertEqual(out["points"], {"amount": 400, "unit": "积分",
+                                         "expires_at": minimax._expiry_text(1798992000000)})
         self.assertEqual([call.args[1] for call in api.call_args_list], ["GET", "POST"])
 
     def test_replayed_claim_is_reported_as_already(self):
@@ -64,6 +67,7 @@ class SigninResultTests(unittest.TestCase):
         with patch.object(minimax, "_api", api):
             code, out = minimax._check("token", "cn", "run")
         self.assertEqual((code, out["result"]), (0, "ALREADY"))
+        self.assertEqual(out["points"], {"amount": 400, "unit": "积分"})
 
     def test_lost_claim_response_is_verified_and_not_retried(self):
         api = Mock(side_effect=[(200, panel()), (500, None), (200, panel(today_status=3))])

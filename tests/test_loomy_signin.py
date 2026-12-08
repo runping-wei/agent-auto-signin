@@ -38,6 +38,7 @@ class SigninResultTests(unittest.TestCase):
             code, out = loomy._check("run")
         self.assertEqual((code, out["result"]), (0, "CLAIMED"))
         self.assertIn("5000", out["report"])
+        self.assertEqual(out["points"], {"amount": 5000, "unit": "积分"})
         self.assertEqual([call.args[0] for call in api.call_args_list], ["GET", "POST"])
         self.assertEqual(api.call_args.args[2], {"businessDate": "2026-12-07"})
 
@@ -46,6 +47,7 @@ class SigninResultTests(unittest.TestCase):
         with patch.object(loomy, "_request", api):
             code, out = loomy._check("run")
         self.assertEqual((code, out["result"]), (0, "ALREADY"))
+        self.assertEqual(out["points"], {"amount": 5000, "unit": "积分"})
         self.assertEqual([call.args[0] for call in api.call_args_list], ["GET"])
 
     def test_inactive_checkin_is_reported_without_posting(self):

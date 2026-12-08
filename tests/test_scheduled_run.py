@@ -3,6 +3,7 @@ from datetime import datetime
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import json
 import unittest
 from unittest.mock import Mock, patch
 
@@ -65,3 +66,17 @@ class BeijingScheduleTests(unittest.TestCase):
             schedule.run("daily", now, path, runner)
         self.assertEqual([call.args for call in runner.call_args_list],
                          [("workbuddy", "run"), ("qwenwork", "run")])
+
+    def test_claimed_lines_carry_structured_points(self):
+        now = datetime.fromisoformat("2026-11-08T09:30:00+08:00")
+        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()) as out, \
+             patch.object(schedule, "supported_platforms", return_value=("minimax",)):
+            path = Path(tmp) / "state.json"
+            runner = Mock(return_value=(0, {"result": "CLAIMED", "report": "ok",
+                                            "points": {"amount": 400, "unit": "积分",
+                                                       "expires_at": "2026-12-08"}}))
+            schedule.run("daily", now, path, runner)
+
+        row = json.loads(out.getvalue().strip())
+        self.assertEqual(row["cycle_utc8"], "2026-11-08")
+        self.assertEqual(row["points"], {"amount": 400, "unit": "积分", "expires_at": "2026-12-08"})

@@ -249,6 +249,19 @@ tail -n 20 "$HOME/Library/Logs/agent-auto-signin/qoder.jsonl"
 
 Qoder 国内版和国际版在 **10:00（UTC+8）** 开放新一轮，定时任务从 **10:05（UTC+8）** 开始尝试。每版确认领到后当轮不再查询；暂未领到时，任务会在本轮开放期间再试。其他平台在北京时间 **09:30** 开始尝试。macOS 每分钟唤醒脚本检查一次，脚本统一按 UTC+8 判断时间，Mac 当前时区和夏令时不会改变运行时段。睡眠错过时，在本轮仍开放的情况下会于唤醒后尝试。两个任务都读取当前用户的本地登录态，不需要辅助功能权限，也不需要客户端保持运行。脚本只注册当前用户的任务，不修改其他平台已有的计划任务。
 
+### JSONL 日志里的结构化积分字段
+
+日志每行是 `{"cycle_utc8", "platform", "result", "report", "needs_attention"}`，此外**部分平台在数据可得时会带 `points` 结构化对象**（`_run_one` 归一化时透传），供工作台（MyWorkbench 积分台账）等外部消费：
+
+| 字段 | 含义 | 哪些平台有 |
+| --- | --- | --- |
+| `amount` | 本次领取的分值 | minimax / workbuddy / trae-cn / qoder-global / loomy / dumate |
+| `unit` | `"积分"` 或 `"Credits"` | 带 amount 的平台 |
+| `expires_at` | 该批积分有效期 `YYYY-MM-DD` | minimax（接口返回）；qoder-global（领取日 + 30 天，README 规则） |
+| `balance` | 领取后账户累计余额 | workbuddy（累计）、dumate（totalPoints） |
+
+豆包 / AutoClaw / 千问办公 / WPS 灵犀 / WorkBuddy 国际版的接口拿不到积分数据，不带 `points`；这类平台在工作台积分台账里手动补批次即可。
+
 ### Windows 每日定时
 
 用日常登录的 Windows 用户，在 PowerShell 的项目目录执行：

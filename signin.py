@@ -1077,6 +1077,11 @@ def _already_report(status, via=None):
         inner.append("累计 %s 积分" % fmt_credit(total_credits))
     prefix = via or "今日已签过"
     report = "%s（%s）" % (prefix, "，".join(inner)) if inner else prefix
+    points = {"unit": "积分"}
+    if isinstance(today_credit, int):
+        points["amount"] = today_credit
+    if isinstance(total_credits, int):
+        points["balance"] = total_credits
     return {
         "result": "ALREADY",
         "report": report,
@@ -1085,6 +1090,7 @@ def _already_report(status, via=None):
         "total_credits": total_credits,
         "is_streak_day": is_streak_day,
         "next_streak_day": next_streak_day,
+        "points": points,
     }
 
 
@@ -1642,6 +1648,11 @@ def run_auto(headers, endpoint, dry_run=False):
         streak = "（连续 %s 天%s）" % (streak_days, cum) if streak_days is not None else (
             "（%s）" % cum.lstrip("，") if cum else "")
         report = "成功领取 %s 积分%s%s" % (fmt_credit(credit), bonus, streak)
+        points = {"unit": "积分"}
+        if isinstance(credit, int):
+            points["amount"] = credit
+        if isinstance(total_credits, int):
+            points["balance"] = total_credits
         return 0, {
             "result": "CLAIMED",
             "report": report,
@@ -1650,6 +1661,7 @@ def run_auto(headers, endpoint, dry_run=False):
             "total_credits": total_credits,
             "is_streak_day": is_streak_day,
             "next_streak_day": next_streak_day,
+            "points": points,
         }
 
     if isinstance(cbody, dict) and ("code" in cbody or "msg" in cbody):

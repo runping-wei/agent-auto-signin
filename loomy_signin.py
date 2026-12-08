@@ -165,6 +165,14 @@ def _label(state):
     return f"（{amount} 积分）" if amount else ""
 
 
+def _points(state):
+    """结构化积分信息，供工作台积分台账消费。"""
+    amount = state.get("amount")
+    if isinstance(amount, int) and not isinstance(amount, bool) and amount > 0:
+        return {"amount": amount, "unit": "积分"}
+    return None
+
+
 def _confirmed(business_date):
     try:
         after = _daily(_request("GET", SUMMARY_PATH))
@@ -180,7 +188,7 @@ def _check(action):
     if state is None:
         return outcome("INACTIVE", "Loomy 当前账号没有每日签到入口")
     if state["status"] == "claimed":
-        return outcome("ALREADY", f"Loomy 今日已签到{_label(state)}")
+        return outcome("ALREADY", f"Loomy 今日已签到{_label(state)}", points=_points(state))
     if state["status"] == "inactive":
         return outcome("INACTIVE", "Loomy 每日签到当前未开放")
     if not state["businessDate"]:
@@ -202,14 +210,14 @@ def _check(action):
         # 响应可能在中途丢失：只复查，不重放领取请求。
         after = _confirmed(state["businessDate"])
         if after:
-            return outcome("CLAIMED", f"Loomy 签到成功，获得{_label(after)}")
+            return outcome("CLAIMED", f"Loomy 签到成功，获得{_label(after)}", points=_points(after))
         raise
 
     if result and result["status"] == "claimed" and result["businessDate"] == state["businessDate"]:
-        return outcome("CLAIMED", f"Loomy 签到成功，获得{_label(result)}")
+        return outcome("CLAIMED", f"Loomy 签到成功，获得{_label(result)}", points=_points(result))
     after = _confirmed(state["businessDate"])
     if after:
-        return outcome("CLAIMED", f"Loomy 签到成功，获得{_label(after)}")
+        return outcome("CLAIMED", f"Loomy 签到成功，获得{_label(after)}", points=_points(after))
     return outcome("UNCONFIRMED", "已提交 Loomy 签到，暂未确认到账；未重复领取", 1)
 
 

@@ -189,7 +189,9 @@ def _state():
 def _check(action):
     before = _state()
     if before["hasIssued"]:
-        return outcome("ALREADY", "百度搭子今天已签到")
+        balance = before.get("totalPoints")
+        extra = {"balance": balance, "unit": "积分"} if type(balance) is int else None
+        return outcome("ALREADY", "百度搭子今天已签到", points=extra)
     if action == "status":
         return outcome("DRY_RUN", "百度搭子今日可签到，本次未领取")
     # A lost claim response is verified with a fresh read; never replay the POST.
@@ -208,7 +210,12 @@ def _check(action):
     if after.get("hasIssued") is True:
         old, new = before.get("totalPoints"), after.get("totalPoints")
         amount = f" {new - old} 积分" if type(old) is int and type(new) is int and new > old else ""
-        return outcome("CLAIMED", f"百度搭子确认已签到{amount}")
+        extra = None
+        if type(new) is int:
+            extra = {"unit": "积分", "balance": new}
+            if amount:
+                extra["amount"] = new - old
+        return outcome("CLAIMED", f"百度搭子确认已签到{amount}", points=extra)
     return outcome("UNCONFIRMED", "已尝试百度搭子签到，未确认到账；未再次发起领取", 1)
 
 

@@ -237,7 +237,8 @@ def _check(action):
     except ApiError:
         after = {}
     if after.get("checked_in") is True:
-        return outcome("CLAIMED", f"TRAE 确认已签到{label}")
+        extra = {"amount": reward, "unit": "Credits"} if isinstance(reward, int) and reward > 0 else None
+        return outcome("CLAIMED", f"TRAE 确认已签到{label}", points=extra)
     return outcome("UNCONFIRMED", f"已尝试 TRAE 签到{detail}，未确认到账；未再次发起领取", 1)
 
 

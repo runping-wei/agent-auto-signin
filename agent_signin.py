@@ -106,12 +106,15 @@ def _run_one(platform, action):
     except Exception as exc:
         code, result = 2, {"result": "ERROR", "report": f"运行失败（{type(exc).__name__}）"}
 
-    return code, {
+    normalized = {
         "platform": platform,
         "result": result["result"],
         "report": result.get("report", ""),
         "needs_attention": bool(code or result.get("needs_attention")),
     }
+    if isinstance(result.get("points"), dict):
+        normalized["points"] = result["points"]
+    return code, normalized
 
 
 def main(argv=None):

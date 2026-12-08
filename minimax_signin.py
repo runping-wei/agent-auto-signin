@@ -479,7 +479,8 @@ def _check(token, region, action):
         return outcome("UNCONFIRMED", str(exc), 1)
 
     if panel["status"] == DAY_CLAIMED:
-        return outcome("ALREADY", f"MiniMax 今日积分已领取（{panel['total']} 积分）")
+        return outcome("ALREADY", f"MiniMax 今日积分已领取（{panel['total']} 积分）",
+                       points={"amount": panel["total"], "unit": "积分"})
     if panel["status"] == DAY_UPCOMING:
         return outcome("PENDING", "MiniMax 今日积分尚未开放")
     if panel["status"] == DAY_DISABLED:
@@ -502,11 +503,13 @@ def _check(token, region, action):
     points = data.get("points")
     amount = int(points) if isinstance(points, (int, float)) else panel["total"]
     expiry = _expiry_text(data.get("expire_at_ms"))
+    extra = {"amount": amount, "unit": "积分"}
     if result == CLAIM_CLAIMED:
         suffix = f"，有效期至 {expiry}" if expiry else ""
-        return outcome("CLAIMED", f"MiniMax 已领取 {amount} 积分{suffix}")
+        return outcome("CLAIMED", f"MiniMax 已领取 {amount} 积分{suffix}",
+                       points={**extra, **({"expires_at": expiry} if expiry else {})})
     if result == CLAIM_ALREADY:
-        return outcome("ALREADY", f"MiniMax 今日积分已领取（{amount} 积分）")
+        return outcome("ALREADY", f"MiniMax 今日积分已领取（{amount} 积分）", points=extra)
     return _verify(token, region, "未能确认 MiniMax 领取结果")
 
 

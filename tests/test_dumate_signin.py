@@ -24,6 +24,7 @@ class DailyBonusTests(unittest.TestCase):
              patch.object(du, "_request") as request:
             code, out = du._check("run")
         self.assertEqual((code, out["result"]), (0, "ALREADY"))
+        self.assertEqual(out["points"], {"balance": 500, "unit": "积分"})
         request.assert_not_called()
 
     def test_lost_claim_response_is_verified_without_replaying(self):
@@ -34,6 +35,7 @@ class DailyBonusTests(unittest.TestCase):
             code, out = du._check("run")
         self.assertEqual((code, out["result"]), (0, "CLAIMED"))
         self.assertIn("500 积分", out["report"])
+        self.assertEqual(out["points"], {"unit": "积分", "balance": 1000, "amount": 500})
         request.assert_called_once_with(claim=True)
 
     def test_cookie_header_and_csrf(self):

@@ -16,6 +16,16 @@ SERVICE = "Qoder App Safe Storage"
 ACCOUNT = "Qoder App Key"
 
 
+def _expires_at(ts):
+    """README 规则：Credits 自领取日起 30 天失效（北京时间日期）。"""
+    return time.strftime("%Y-%m-%d", time.gmtime(ts + 8 * 3600 + 30 * 86400))
+
+
+def _points(expires_at):
+    """结构化积分信息，供工作台积分台账消费。"""
+    return {"amount": 100, "unit": "Credits", "expires_at": expires_at}
+
+
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
@@ -78,7 +88,8 @@ def _check(api, action):
         return outcome("AMBIGUOUS", "发现多条每日奖励，未尝试领取", 1)
     daily = rows[0]
     if daily.get("claimStatus") == "CLAIMED":
-        return outcome("ALREADY", "Qoder 国际版本轮 100 Credits 已领取")
+        return outcome("ALREADY", "Qoder 国际版本轮 100 Credits 已领取",
+                       points=_points(_expires_at(daily["startAt"])))
     if daily.get("claimStatus") != "CLAIMABLE":
         return outcome("PENDING", "Qoder 国际版每日活动目前不可领取", 1)
     if action == "status":
@@ -89,13 +100,16 @@ def _check(api, action):
     data = body.get("data", body) if isinstance(body, dict) else None
     if code == 200 and isinstance(data, dict) and data.get("status") == "CLAIMED":
         if data.get("replayed"):
-            return outcome("ALREADY", "Qoder 国际版本轮 100 Credits 已领取")
-        return outcome("CLAIMED", "Qoder 国际版已领取 100 Credits")
+            return outcome("ALREADY", "Qoder 国际版本轮 100 Credits 已领取",
+                           points=_points(_expires_at(daily["startAt"])))
+        return outcome("CLAIMED", "Qoder 国际版已领取 100 Credits",
+                       points=_points(_expires_at(time.time())))
     # A delayed or lost claim response must not cause a second POST.
     verify_code, after, _ = api.campaigns(retry=False)
     if verify_code == 200 and any(row.get("campaignId") == ident and row.get("claimStatus") == "CLAIMED"
                                   for row in shared._campaigns(after)):
-        return outcome("CLAIMED", "Qoder 国际版已确认本轮 100 Credits 已领取")
+        return outcome("CLAIMED", "Qoder 国际版已确认本轮 100 Credits 已领取",
+                       points=_points(_expires_at(time.time())))
     return outcome("UNCONFIRMED", f"未能确认 Qoder 国际版领取结果（HTTP {code}）", 1)
 
 

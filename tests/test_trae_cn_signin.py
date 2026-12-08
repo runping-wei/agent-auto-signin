@@ -46,6 +46,7 @@ class CheckinTests(unittest.TestCase):
         with patch.object(trae, "_request", side_effect=[before, {}, after]) as request:
             code, out = trae._check("run")
         self.assertEqual((code, out["result"]), (0, "CLAIMED"))
+        self.assertEqual(out["points"], {"amount": 100, "unit": "Credits"})
         self.assertEqual(request.call_args_list[1].args, (trae.CLAIM_PATH, {"req_source": 1}))
 
     def test_disabled_account_is_inactive(self):
