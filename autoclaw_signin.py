@@ -619,6 +619,9 @@ def _client_check(action, reason):
     if settled:
         amount = f"（{settled:g} 积分）" if isinstance(settled, (int, float)) else ""
         return outcome("CLAIMED", f"AutoClaw 客户端已完成领取{amount}")
+    if claimed_today():
+        # 客户端日志存在写缓冲：完成事件可能在本轮轮询结束后才落盘
+        return outcome("ALREADY", "AutoClaw 今日已签到（客户端延迟落盘的领取记录，退出客户端后确认）")
     return outcome(
         "UNCONFIRMED",
         "已启动过客户端但未观察到领取记录；请打开客户端查看签到卡",

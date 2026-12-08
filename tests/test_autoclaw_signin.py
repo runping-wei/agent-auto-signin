@@ -179,10 +179,21 @@ class ClientFallbackTests(unittest.TestCase):
              patch.object(autoclaw_signin, "_launch", return_value=True), \
              patch.object(autoclaw_signin, "_log_snap", return_value={}), \
              patch.object(autoclaw_signin, "_wait_for_settle", return_value=False), \
-             patch.object(autoclaw_signin, "_quit") as quit_app:
+             patch.object(autoclaw_signin, "_quit") as quit_app, \
+             patch.object(autoclaw_signin, "claimed_today", return_value=False):
             code, result = autoclaw_signin._client_check("run", "无凭据")
         quit_app.assert_called_once()
         self.assertEqual((code, result["result"]), (1, "UNCONFIRMED"))
+
+    def test_run_settle_flushed_after_quit_reports_already(self):
+        with patch.object(autoclaw_signin, "app_running", return_value=False), \
+             patch.object(autoclaw_signin, "_launch", return_value=True), \
+             patch.object(autoclaw_signin, "_log_snap", return_value={}), \
+             patch.object(autoclaw_signin, "_wait_for_settle", return_value=False), \
+             patch.object(autoclaw_signin, "_quit"), \
+             patch.object(autoclaw_signin, "claimed_today", return_value=True):
+            code, result = autoclaw_signin._client_check("run", "无凭据")
+        self.assertEqual((code, result["result"]), (0, "ALREADY"))
 
     def test_best_token_without_keychain_falls_back_to_client(self):
         with patch.object(autoclaw_signin, "_cached_token", return_value=None), \
