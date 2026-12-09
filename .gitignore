@@ -6,3 +6,6 @@ node_modules/
 __pycache__/
 .venv/
 *.log
+
+# 群里贴图落在仓库目录的截图（勿提交）
+粘贴截图/

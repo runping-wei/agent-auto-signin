@@ -10,7 +10,7 @@
 
 </div>
 
-> **扩展版**：基于 [@Hiwoniu/agent-auto-signin](https://github.com/Hiwoniu/agent-auto-signin)（MIT）扩展，新增 **MiniMax Code / AutoClaw（智谱）/ Loomy** 三平台适配。
+> **扩展版**：基于 [@Hiwoniu/agent-auto-signin](https://github.com/Hiwoniu/agent-auto-signin)（MIT）扩展，新增 **MiniMax Code / AutoClaw（智谱）/ Loomy / 商汤小浣熊** 平台适配。
 > **部署请优先读[《接入指南》](接入指南-ZCode-20261206.md)**：各平台客户端要求、定时任务安装（统一每日 12:00）与结果查看方法都在里面；本 README 其余部分沿用上游说明，排程描述（09:30/10:05）指上游默认值，以指南为准。
 
 WorkBuddy、Qoder、豆包、TRAE、WPS 灵犀、百度搭子、MiniMax Code、Loomy……每家都在送免费 Token，叫法不一样（积分、Credits、智点），规矩都一样：每天得自己去点一下。
@@ -88,6 +88,28 @@ python3 -m venv .venv
 | `minimax` | [MiniMax Code](https://www.minimaxi.com/)，需先执行一次 `agent_signin.py login minimax` | 每天签到领积分；7 天一轮，普通日 400 积分，第 4、7 天 1000 积分 |
 | `autoclaw` | AutoClaw（智谱桌面客户端），macOS 客户端已登录 | 客户端每天首次启动自动领取；脚本只读本地令牌直连签到接口，钥匙串首次读取需在弹窗允许一次 |
 | `loomy` | [Loomy](https://loomy.xunfei.cn/)，桌面端已登录 | 读取客户端保存的会话直连积分接口，无需打开客户端；每天签到 5000 积分 |
+| `raccoon` | [商汤小浣熊](https://xiaohuanxiong.com/)（Raccoon Work），桌面端已登录 | 读取 `~/.box-agent/config/auth.json` 直连积分接口，无需打开客户端；**每日 300 积分自 2026-12-09 起改为手动领取**，需本人过一次安全验证，脚本负责查状态并在需要时提示 |
+
+### 小浣熊（raccoon）为什么"查状态可以、自动领不行"
+
+小浣熊每日积分（每日 300 积分，当日 24:00 前领取，领取后 7 天有效）从
+2026-12-09 起改为手动领取，领取请求必须带一个 `captcha_param`：客户端用阿里云
+验证码 2.0（SceneId `1pkmy0x3`）做无痕验证，回调返回的字符串与本次 `claim_token`
+绑定，服务端逐次校验，实测换一个 `claim_token` 复用立即被判
+`1000201 captcha_invalid`，无法离线伪造或重放。脚本也不做这类绕过。
+
+因此本平台的预期行为是：
+
+- `ALREADY`：今天已经领过，正常收工（每天定时任务会自动确认）；
+- `CAPTCHA_REQUIRED`：今天还没领，打开小浣熊桌面端点一次「领取积分」（或
+  「资源用量」—「积分明细」），当日 24:00 前完成；
+- `doctor` / `status` 始终可用：脚本读取 `~/.box-agent/config/auth.json` 的
+  `access_token` 直连 `xiaohuanxiong.com`，不需要打开客户端。
+
+也就是说，小浣熊由脚本负责"每天确认状态、避免忘记"，最后那一下验证由你本人
+完成；其余平台照旧全自动。若上层工具已经拿到当次验证串（例如你在浏览器里刚
+完成验证），可通过环境变量 `RACCOON_CAPTCHA_PARAM` 注入领取，脚本不会打印或
+保存它。
 
 奖励随活动和账号权益变化，以客户端为准。
 
@@ -98,8 +120,8 @@ python3 -m venv .venv
 | 系统 | `run all` 默认包含 | 定时方式 |
 | --- | --- | --- |
 | macOS | 平台表中的全部平台 | 当前用户的 launchd |
-| Windows | WorkBuddy 国内版、豆包、Qoder 两版、千问办公、MiniMax Code、Loomy | Windows 任务计划程序 |
-| Linux | WorkBuddy 国内版（CodeBuddy CLI 登录态）、千问办公、MiniMax Code | systemd 用户定时器 |
+| Windows | WorkBuddy 国内版、豆包、Qoder 两版、千问办公、MiniMax Code、Loomy、小浣熊 | Windows 任务计划程序 |
+| Linux | WorkBuddy 国内版（CodeBuddy CLI 登录态）、千问办公、MiniMax Code、小浣熊 | systemd 用户定时器 |
 
 Windows 和 Linux 的新增路径尚未在真实账号和目标系统上联调。豆包 Windows 支持 DPAPI 与 v10/v11 Cookie；v20 登录态暂不支持。WPS 灵犀、TRAE 国内版、百度搭子及 WorkBuddy 国际版当前没有 Windows/Linux 自动适配；可安装应用不等于可以自动领。AutoClaw 只在 macOS 适配。Loomy 的 Windows 登录文件路径按 Electron 默认目录处理，尚未在 Windows 实机验证。Linux 的 Qoder 国内版只保留显式指定 `qoder-cn` 并已有 `QODER_TOKEN` 时的手动模式，默认定时不执行。不要从仓库、聊天或日志里传递令牌。
 
@@ -121,6 +143,7 @@ Windows 和 Linux 的新增路径尚未在真实账号和目标系统上联调�
 | `minimax` | 插件自己的 OAuth 会话 `minimax/oauth.json`；没有时只读复用 MiniMax Code 的 `~/.minimax/auth/*/*/mcode-public/auth.json` | 直接请求 `agent.minimax.cn` 的签到接口 |
 | `autoclaw` | `~/Library/Application Support/AutoClaw-official/accounts/*/account-credentials.enc` + 钥匙串 `AutoClaw Safe Storage` | 解密本地令牌后请求 `autoglm-api.zhipuai.cn` |
 | `loomy` | `~/Library/Application Support/loomy/auth-session.json` 的 `session`（Windows 为 `%APPDATA%\loomy`） | 请求头 `token` 直连 `loomy.xunfei.cn` 工作区积分接口 |
+| `raccoon` | `~/.box-agent/config/auth.json` 的 `access_token`（桌面端登录后写入，macOS / Windows / Linux 同一路径） | `Authorization: Bearer` 直连 `xiaohuanxiong.com` 积分接口 |
 
 因此后台任务不需要辅助功能权限，也不依赖客户端进程。首次登录、扫码、短信验证仍然必须由用户在客户端或浏览器里完成一次。客户端卸载后，WorkBuddy、Qoder、WPS 灵犀和 TRAE 的解密 runtime 或 Cookie 库会消失，脚本会返回 `NO_AUTH`。
 
@@ -255,10 +278,10 @@ Qoder 国内版和国际版在 **10:00（UTC+8）** 开放新一轮，定时任�
 
 | 字段 | 含义 | 哪些平台有 |
 | --- | --- | --- |
-| `amount` | 本次领取的分值 | minimax / workbuddy / trae-cn / qoder-global / loomy / dumate |
+| `amount` | 本次领取的分值 | minimax / workbuddy / trae-cn / qoder-global / loomy / dumate / raccoon |
 | `unit` | `"积分"` 或 `"Credits"` | 带 amount 的平台 |
 | `expires_at` | 该批积分有效期 `YYYY-MM-DD` | minimax（接口返回）；qoder-global（领取日 + 30 天，README 规则） |
-| `balance` | 领取后账户累计余额 | workbuddy（累计）、dumate（totalPoints） |
+| `balance` | 领取后账户累计余额 | workbuddy（累计）、dumate（totalPoints）、raccoon（available_points） |
 
 豆包 / AutoClaw / 千问办公 / WPS 灵犀 / WorkBuddy 国际版的接口拿不到积分数据，不带 `points`；这类平台在工作台积分台账里手动补批次即可。
 

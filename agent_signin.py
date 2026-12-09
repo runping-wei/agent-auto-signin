@@ -9,7 +9,7 @@ import sys
 
 PLATFORMS = ("workbuddy", "doubao", "qoder-cn", "dumate", "qwenwork",
              "wps-lingxi", "trae-cn", "qoder-global", "workbuddy-global",
-             "minimax", "autoclaw", "loomy")
+             "minimax", "autoclaw", "loomy", "raccoon")
 LOGIN_PLATFORMS = ("qwenwork", "minimax")
 
 
@@ -19,9 +19,9 @@ def supported_platforms(host=None):
         return PLATFORMS
     if host == "win32":
         return ("workbuddy", "doubao", "qoder-cn", "qwenwork", "qoder-global",
-                "minimax", "loomy")
+                "minimax", "loomy", "raccoon")
     if host.startswith("linux"):
-        return ("workbuddy", "qwenwork", "minimax")
+        return ("workbuddy", "qwenwork", "minimax", "raccoon")
     return ()
 
 
@@ -89,6 +89,10 @@ def _invoke(platform, action):
         import loomy_signin
 
         code, result = loomy_signin.run(action)
+    elif platform == "raccoon":
+        import raccoon_signin
+
+        code, result = raccoon_signin.run(action)
     else:
         code, result = outcome("UNSUPPORTED", "此平台尚未适配当前系统", 2)
     print(json.dumps(result, ensure_ascii=False))
