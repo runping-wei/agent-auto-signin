@@ -284,10 +284,13 @@ _APP_BUNDLE_ID = "com.sensetime.desktop.raccoon"
 
 
 def _cdp_claim():
-    """全自动领取：带调试端口重启客户端，在积分面板点击「领取积分」。
+    """全自动领取：带调试端口重启客户端，在积分面板模拟真人点击「领取积分」。
 
     无痕验证（阿里云验证码 2.0）由客户端页面内嵌 SDK 自己完成——真实客户端、
-    真实会话、真实点击事件，不做任何伪造或重放。
+    真实会话、真实鼠标事件，不做任何伪造或重放。反检测加固：
+    - CDP 附着模式不触发 navigator.webdriver（实测 false）
+    - 领取时刻随机抖动（12:00 后 0~9 分钟），避免每日准点的规律性
+    - 点击前模拟真人鼠标轨迹（分步移动 + 微抖动 + 按下前停顿）
 
     返回 outcome 元组表示已确认结果；返回 None 表示未能确认，交给上层提醒。
     测试环境（unittest）与 RACCOON_AUTO_CLAIM=0 时禁用。
@@ -310,9 +313,16 @@ def _cdp_claim():
     except ImportError:
         return None
 
+    import random
+    import socket
     import subprocess
     import urllib.request
-    import socket
+
+    jitter = random.randint(0, 540)
+    if os.environ.get("RACCOON_JITTER") == "0":
+        jitter = 0
+    _dbg(f"随机抖动等待 {jitter}s")
+    time.sleep(jitter)
 
     def _quit_app():
         try:
@@ -323,9 +333,48 @@ def _cdp_claim():
         except Exception:
             pass
 
+    def _human_click(page, box):
+        """滚动定位后按真人轨迹移动并点击（坐标为视口相对值）。"""
+        cx = box["x"] + box["width"] * random.uniform(0.35, 0.65)
+        cy = box["y"] + box["height"] * random.uniform(0.35, 0.65)
+        page.mouse.move(cx + random.uniform(-160, 160),
+                        cy + random.uniform(-90, 90))
+        for _ in range(random.randint(6, 12)):
+            page.mouse.move(cx + random.uniform(-6, 6),
+                            cy + random.uniform(-4, 4), steps=2)
+            time.sleep(random.uniform(0.01, 0.04))
+        page.mouse.move(cx, cy, steps=3)
+        time.sleep(random.uniform(0.08, 0.25))
+        page.mouse.down()
+        time.sleep(random.uniform(0.03, 0.1))
+        page.mouse.up()
+
+    def _locate(page, kind):
+        """按 kind 定位元素：滚动到可视区，返回含 claimed 标记的坐标盒。"""
+        return page.evaluate("""(kind) => {
+            for (const el of document.querySelectorAll('button, [role=button], div, span')) {
+                const t = (el.textContent || '').trim();
+                let hit = false;
+                if (kind === 'chip') {
+                    hit = /^[0-9]{3,7}$/.test(t) && t.length < 8
+                          && el.querySelectorAll('button').length === 0;
+                } else if (kind === 'claim') {
+                    hit = t.startsWith('每日积分') && t.length < 20 && !t.includes('提醒');
+                }
+                if (!hit) continue;
+                el.scrollIntoView({block: 'center'});
+                const r = el.getBoundingClientRect();
+                if (r.width > 0) {
+                    return {claimed: t.includes('已领取'),
+                            x: r.x, y: r.y, width: r.width, height: r.height};
+                }
+                return null;
+            }
+            return null;
+        }""", kind)
+
     _quit_app()
     time.sleep(1)
-    # 动态分配空闲调试端口（固定端口会与 Chrome 等其他调试会话撞车）
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
@@ -350,8 +399,6 @@ def _cdp_claim():
                 time.sleep(1.5)
         _dbg(f"调试端口就绪={ready} 端口={port}")
         if not ready:
-            _dbg("调试端口 30 秒未就绪")
-            _dbg("返回 None（第 352 行处）")
             return None
 
         with sync_playwright() as p:
@@ -361,42 +408,16 @@ def _cdp_claim():
                      if pg.url.startswith("raccoon-desktop://")]
             _dbg(f"raccoon-desktop 页面数={len(pages)}")
             if not pages:
-                _dbg("未找到 raccoon-desktop 页面")
                 browser.close()
                 return None
             page = pages[0]
             page.wait_for_timeout(2500)
 
-            def _panel_state():
-                return page.evaluate("""() => {
-                    for (const el of document.querySelectorAll('button, [role=button]')) {
-                        const t = (el.textContent || '').trim();
-                        if (t.startsWith("每日积分") && t.length < 20 && !t.includes("提醒")) {
-                            if (t.includes('已领取')) return {state: 'claimed'};
-                            el.click();
-                            return {state: 'clicked', text: t};
-                        }
-                    }
-                    return {state: 'notfound'};
-                }""")
-
-            def _open_panel():
-                return page.evaluate("""() => {
-                    for (const el of document.querySelectorAll('button, [role=button], div, span')) {
-                        const t = (el.textContent || '').trim();
-                        if (/^\\d{3,7}$/.test(t) && t.length < 8
-                                && el.querySelectorAll('button').length === 0) {
-                            el.click();
-                            return true;
-                        }
-                    }
-                    return false;
-                }""")
-
-            # 等页面渲染：芯片与按钮都可能晚于 CDP 连接才出现，轮询重试
             chip = False
             for _ in range(12):
-                if _open_panel():
+                box = _locate(page, "chip")
+                if box:
+                    _human_click(page, box)
                     chip = True
                     break
                 page.wait_for_timeout(1500)
@@ -405,15 +426,16 @@ def _cdp_claim():
                 browser.close()
                 return None
             page.wait_for_timeout(3000)
-            state = _panel_state()
-            if state["state"] == "notfound":
-                page.wait_for_timeout(3000)
-                state = _panel_state()
-            if state["state"] == "notfound":
+
+            claim_box = _locate(page, "claim")
+            if not claim_box:
+                page.wait_for_timeout(2500)
+                claim_box = _locate(page, "claim")
+            if not claim_box:
                 _dbg("未找到每日积分按钮")
                 browser.close()
                 return None
-            if state["state"] == "claimed":
+            if claim_box["claimed"]:
                 browser.close()
                 _quit_app()
                 time.sleep(1)
@@ -426,10 +448,12 @@ def _cdp_claim():
                 except ApiError:
                     pass
                 return outcome("ALREADY", "小浣熊今日已领取（客户端面板确认）")
-            # 已点击「领取积分」：无痕验证由客户端 SDK 完成，轮询按钮状态
+
+            _human_click(page, claim_box)
             for _ in range(20):
                 page.wait_for_timeout(1500)
-                if _panel_state().get("state") == "claimed":
+                now = _locate(page, "claim")
+                if now and now["claimed"]:
                     browser.close()
                     _quit_app()
                     time.sleep(1)
@@ -442,9 +466,11 @@ def _cdp_claim():
                                 points=_points(q, balance=_balance()))
                     except ApiError:
                         pass
-                    return outcome("CLAIMED", "小浣熊自动领取成功（客户端面板已变更为已领取）")
+                    return outcome("CLAIMED",
+                                   "小浣熊自动领取成功（客户端面板已变更为已领取）")
             browser.close()
         _quit_app()
+        _dbg("轮询结束仍未确认已领取")
         return None
     except Exception as exc:
         _dbg(f"异常中断: {type(exc).__name__}: {exc}")
