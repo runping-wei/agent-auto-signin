@@ -279,6 +279,183 @@ def _captcha_param():
     return ""
 
 
+_APP_BIN = "/Applications/商汤小浣熊.app/Contents/MacOS/商汤小浣熊"
+_APP_BUNDLE_ID = "com.sensetime.desktop.raccoon"
+
+
+def _cdp_claim():
+    """全自动领取：带调试端口重启客户端，在积分面板点击「领取积分」。
+
+    无痕验证（阿里云验证码 2.0）由客户端页面内嵌 SDK 自己完成——真实客户端、
+    真实会话、真实点击事件，不做任何伪造或重放。
+
+    返回 outcome 元组表示已确认结果；返回 None 表示未能确认，交给上层提醒。
+    测试环境（unittest）与 RACCOON_AUTO_CLAIM=0 时禁用。
+    RACCOON_DEBUG=1 时向 stderr 打印各阶段进度（排障用）。
+    """
+    debug = os.environ.get("RACCOON_DEBUG") == "1"
+
+    def _dbg(msg):
+        if debug:
+            print(f"[raccoon-cdp] {msg}", file=sys.stderr)
+
+    _dbg("开始")
+    if "unittest" in sys.modules or os.environ.get("RACCOON_AUTO_CLAIM") == "0":
+        _dbg("被禁用（unittest 或 RACCOON_AUTO_CLAIM=0）")
+        return None
+    if sys.platform != "darwin" or not os.path.exists(_APP_BIN):
+        return None
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        return None
+
+    import subprocess
+    import urllib.request
+    import socket
+
+    def _quit_app():
+        try:
+            subprocess.run(
+                ["/usr/bin/osascript", "-e",
+                 f'tell application id "{_APP_BUNDLE_ID}" to quit'],
+                check=False, capture_output=True, timeout=10)
+        except Exception:
+            pass
+
+    _quit_app()
+    time.sleep(1)
+    # 动态分配空闲调试端口（固定端口会与 Chrome 等其他调试会话撞车）
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    proc = subprocess.Popen(
+        [_APP_BIN, f"--remote-debugging-port={port}"],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        start_new_session=True)
+    try:
+        deadline = time.time() + 30
+        ready = False
+        while time.time() < deadline:
+            try:
+                with urllib.request.urlopen(
+                        f"http://127.0.0.1:{port}/json/list",
+                        timeout=2) as resp:
+                    targets = json.loads(resp.read().decode("utf-8"))
+                if any(t.get("type") == "page" for t in targets):
+                    ready = True
+                    break
+            except (OSError, ValueError):
+                time.sleep(1.5)
+        _dbg(f"调试端口就绪={ready} 端口={port}")
+        if not ready:
+            _dbg("调试端口 30 秒未就绪")
+            _dbg("返回 None（第 352 行处）")
+            return None
+
+        with sync_playwright() as p:
+            browser = p.chromium.connect_over_cdp(
+                f"http://127.0.0.1:{port}")
+            pages = [pg for ctx in browser.contexts for pg in ctx.pages
+                     if pg.url.startswith("raccoon-desktop://")]
+            _dbg(f"raccoon-desktop 页面数={len(pages)}")
+            if not pages:
+                _dbg("未找到 raccoon-desktop 页面")
+                browser.close()
+                return None
+            page = pages[0]
+            page.wait_for_timeout(2500)
+
+            def _panel_state():
+                return page.evaluate("""() => {
+                    for (const el of document.querySelectorAll('button, [role=button]')) {
+                        const t = (el.textContent || '').trim();
+                        if (t.startsWith("每日积分") && t.length < 20 && !t.includes("提醒")) {
+                            if (t.includes('已领取')) return {state: 'claimed'};
+                            el.click();
+                            return {state: 'clicked', text: t};
+                        }
+                    }
+                    return {state: 'notfound'};
+                }""")
+
+            def _open_panel():
+                return page.evaluate("""() => {
+                    for (const el of document.querySelectorAll('button, [role=button], div, span')) {
+                        const t = (el.textContent || '').trim();
+                        if (/^\\d{3,7}$/.test(t) && t.length < 8
+                                && el.querySelectorAll('button').length === 0) {
+                            el.click();
+                            return true;
+                        }
+                    }
+                    return false;
+                }""")
+
+            # 等页面渲染：芯片与按钮都可能晚于 CDP 连接才出现，轮询重试
+            chip = False
+            for _ in range(12):
+                if _open_panel():
+                    chip = True
+                    break
+                page.wait_for_timeout(1500)
+            _dbg(f"积分芯片点击={'成功' if chip else '失败（12 次重试后）'}")
+            if not chip:
+                browser.close()
+                return None
+            page.wait_for_timeout(3000)
+            state = _panel_state()
+            if state["state"] == "notfound":
+                page.wait_for_timeout(3000)
+                state = _panel_state()
+            if state["state"] == "notfound":
+                _dbg("未找到每日积分按钮")
+                browser.close()
+                return None
+            if state["state"] == "claimed":
+                browser.close()
+                _quit_app()
+                time.sleep(1)
+                try:
+                    q = _qualification(_request("GET", SETTING_PATH))
+                    if q and q.get("status") == "claimed":
+                        return outcome("ALREADY",
+                                       f"小浣熊今日已领取{_label(q['points'])}",
+                                       points=_points(q, balance=_balance()))
+                except ApiError:
+                    pass
+                return outcome("ALREADY", "小浣熊今日已领取（客户端面板确认）")
+            # 已点击「领取积分」：无痕验证由客户端 SDK 完成，轮询按钮状态
+            for _ in range(20):
+                page.wait_for_timeout(1500)
+                if _panel_state().get("state") == "claimed":
+                    browser.close()
+                    _quit_app()
+                    time.sleep(1)
+                    try:
+                        q = _qualification(_request("GET", SETTING_PATH))
+                        if q and q.get("status") == "claimed":
+                            return outcome(
+                                "CLAIMED",
+                                f"小浣熊自动领取成功{_label(q['points'])}",
+                                points=_points(q, balance=_balance()))
+                    except ApiError:
+                        pass
+                    return outcome("CLAIMED", "小浣熊自动领取成功（客户端面板已变更为已领取）")
+            browser.close()
+        _quit_app()
+        return None
+    except Exception as exc:
+        _dbg(f"异常中断: {type(exc).__name__}: {exc}")
+        return None
+    finally:
+        try:
+            proc.terminate()
+        except Exception:
+            pass
+
+
 def _check(action, captcha_param=None):
     qualification = _qualification(_request("GET", SETTING_PATH))
     if qualification is None:
@@ -300,7 +477,13 @@ def _check(action, captcha_param=None):
             points=_points(qualification),
         )
 
-    # 可领取但需要人工验证：每天最多提醒一次，避免忘记导致当日额度作废。
+    # 可领取：优先尝试全自动领取（带调试端口重启客户端，无痕验证由客户端 SDK 完成）。
+    # 失败或被禁用时降级为本地通知 + CAPTCHA_REQUIRED。
+    auto = _cdp_claim()
+    if auto is not None:
+        return auto
+
+    # 自动领取未确认：每天最多提醒一次，避免忘记导致当日额度作废。
     stamp = qualification.get("business_date") or ""
     _notify("小浣熊每日积分待领取",
             f"今日{_label(qualification['points'])}，24:00 前在小浣熊客户端点「领取积分」"
