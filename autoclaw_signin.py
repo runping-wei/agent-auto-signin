@@ -322,8 +322,10 @@ def best_token():
             except (AuthError, ApiError, OSError):
                 continue
             if tokens:
-                _cache_token(tokens[0])
-                return tokens[0], "客户端凭据（account-credentials.enc，已缓存）"
+                usable = [t for t in tokens if _token_usable(t)]
+                if usable:
+                    _cache_token(usable[0])
+                    return usable[0], "客户端凭据（account-credentials.enc，已缓存）"
         return None, "凭据文件里没有可用的 accessToken（请在客户端重新登录一次）"
     for token in _tokens_from_localstorage():
         return token, "本地存储历史登录态"
