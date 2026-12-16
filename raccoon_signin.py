@@ -355,17 +355,22 @@ def _cdp_claim():
             for (const el of document.querySelectorAll('button, [role=button], div, span')) {
                 const t = (el.textContent || '').trim();
                 let hit = false;
+                let claimedFlag = false;
                 if (kind === 'chip') {
                     hit = /^[0-9]{3,7}$/.test(t) && t.length < 8
                           && el.querySelectorAll('button').length === 0;
                 } else if (kind === 'claim') {
-                    hit = t.startsWith('每日积分') && t.length < 20 && !t.includes('提醒');
+                    if (t.includes('已领取') && t.startsWith('每日积分')) {
+                        claimedFlag = true; hit = true;
+                    } else if (t === '领取积分' || t === '每日积分领取' || t === '每日积分待领取') {
+                        hit = true;
+                    }
                 }
                 if (!hit) continue;
                 el.scrollIntoView({block: 'center'});
                 const r = el.getBoundingClientRect();
                 if (r.width > 0) {
-                    return {claimed: t.includes('已领取'),
+                    return {claimed: !!claimedFlag,
                             x: r.x, y: r.y, width: r.width, height: r.height};
                 }
                 return null;
