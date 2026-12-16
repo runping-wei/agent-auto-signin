@@ -15,9 +15,12 @@ AutoClaw 的规则与WorkBuddy 等不同：服务端没有独立的"签到"活�
    IV 为 16 个空格）。钥匙串密码默认只允许 AutoClaw 自身无提示读取；
    其他程序首次读取需要在弹窗里点一次"始终允许"。
 
-2. 客户端兜底：凭据不可用时，若客户端没有在运行，就后台启动它一次
-   （open -g），等它自己弹卡领取（日志 zwork.checkin.claim_settled，
+2. 客户端兜底：凭据不可用、或 accessToken 被服务端作废时（有效期约一日，
+   且 JWT 不带 exp 字段，本地无法预判失效），若客户端没有在运行，就后台
+   启动它一次（open -g），等它自己弹卡领取（日志 zwork.checkin.claim_settled，
    outcome==="success"），随后退出。正在运行的客户端绝不会被重启或退出。
+   实践中 accessToken 的服务端失效就是每天 NO_AUTH 的根因：客户端只有
+   运行时才会刷新凭据文件，前一天留下的令牌到中午多半已被作废。
 
 接口业务码（e4 解包后）：0 成功；410000 未登录；650301 账号不适用；
 650302 发放处理中；650304 今日已领。
@@ -63,7 +66,7 @@ SIGN_CHANNEL = "official"
 SIGN_APP_PATH = "/Applications/AutoClaw2.app/Contents/Info.plist"
 SIGN_FALLBACK_VERSION = "2.6.0"
 REWARD_TZ = timezone(timedelta(hours=8))
-POLL_SECONDS = 90
+POLL_SECONDS = 150  # 后台冷启动 + 登录恢复 + 弹卡领取，90 秒实测不够宽裕
 POLL_INTERVAL = 3
 CARD_STATES = {"checked", "missed", "today", "upcoming", "unclaimed"}
 JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{2,}\b")
@@ -227,14 +230,27 @@ def _token_usable(token):
     return True  # 无 exp 时交由接口判定
 
 
+_BEARER_RE = re.compile(r"^\s*Bearer\s+", re.IGNORECASE)
+
+
+def _strip_bearer(token):
+    """凭据文件里的令牌值自带 "Bearer " 前缀（revision 21 实测），剥掉才能按 JWT 解析。"""
+    return _BEARER_RE.sub("", token, count=1)
+
+
 def _collect_tokens(node, found):
     if isinstance(node, dict):
         for key, value in node.items():
             lowered = str(key).lower()
             if isinstance(value, str) and (
                 lowered in _CLAIM_FILE_KEYS or lowered.endswith("token")
-            ) and _token_usable(value):
-                if value not in found:
+            ):
+                if lowered.startswith("refresh"):
+                    # refreshToken 不能当 accessToken 用：服务端对它 401/410000，
+                    # 而它的 JWT exp 极远，本地永远判"可用"，混进来会长期污染缓存
+                    continue
+                value = _strip_bearer(value)
+                if _token_usable(value) and value not in found:
                     found.append(value)
                 continue  # 已按 accessToken 收录，不再当作普通字符串重复扫
             _collect_tokens(value, found)
@@ -276,17 +292,13 @@ def _cache_path():
 
 def _cached_token():
     """读终端授权后缓存的令牌（只存 accessToken，文件 0600）；过期则清除。"""
-    path = _cache_path()
     try:
-        blob = json.loads(path.read_text(encoding="utf-8"))
+        blob = json.loads(_cache_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
     token = blob.get("accessToken") if isinstance(blob, dict) else None
     if not _token_usable(token):
-        try:
-            path.unlink(missing_ok=True)
-        except OSError:
-            pass
+        _clear_cached_token()
         return None
     return token
 
@@ -301,6 +313,14 @@ def _cache_token(token):
             payload["exp"] = exp
         path.write_text(json.dumps(payload), encoding="utf-8")
         path.chmod(stat.S_IRUSR | stat.S_IWUSR)
+    except OSError:
+        pass
+
+
+def _clear_cached_token():
+    """缓存令牌被服务端作废时清掉，让下一轮改从凭据文件重读。"""
+    try:
+        _cache_path().unlink(missing_ok=True)
     except OSError:
         pass
 
@@ -671,10 +691,23 @@ def run(action):
             return _doctor()
         token, reason = best_token()
         if token:
-            return _api_check(action, token)
+            try:
+                return _api_check(action, token)
+            except AuthError:
+                if reason.startswith("客户端凭据"):
+                    # 凭据文件里的令牌刚被服务端拒绝，重读也是同一个，直接兜底
+                    token, reason = None, "登录态已被服务端作废"
+                else:
+                    # 缓存的令牌被服务端拒绝（可能陈旧甚至混入了 refreshToken）：
+                    # 清缓存改从凭据文件重读，客户端运行过就有新令牌
+                    _clear_cached_token()
+                    token, reason = best_token()
+        if token:
+            try:
+                return _api_check(action, token)
+            except AuthError:
+                token, reason = None, "登录态已被服务端作废"
         return _client_check(action, reason)
-    except AuthError as exc:
-        return outcome("NO_AUTH", str(exc), 2)
     except ApiError as exc:
         return outcome("ERROR", str(exc), 1)
     except Exception as exc:  # noqa: BLE001

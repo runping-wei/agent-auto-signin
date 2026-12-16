@@ -89,6 +89,25 @@ class TokenTests(unittest.TestCase):
                 "notes": f"Bearer {stale} expired"}
         self.assertEqual(autoclaw_signin._tokens_from_node(node), [fresh])
 
+    def test_collect_tokens_skips_refresh_token_even_when_unexpired(self):
+        """refreshToken 即使本地"未过期"也不能当 accessToken 收录。"""
+        fresh = _make_token(exp=9_999_999_999)
+        refresh = _make_token(exp=9_999_999_999)
+        node = {"accessToken": fresh, "refreshToken": refresh}
+        self.assertEqual(autoclaw_signin._tokens_from_node(node), [fresh])
+
+    def test_collect_tokens_strips_bearer_prefix(self):
+        """凭据文件里 accessToken 值自带 "Bearer " 前缀，收录时必须剥掉。"""
+        bare = _make_token(exp=9_999_999_999)
+        node = {"accessToken": "Bearer " + bare}
+        self.assertEqual(autoclaw_signin._tokens_from_node(node), [bare])
+
+    def test_collect_tokens_rejects_expired_bearer_prefixed_token(self):
+        """带前缀的过期令牌剥掉后仍按 exp 正确淘汰。"""
+        stale = _make_token(exp=1_000)
+        node = {"accessToken": "Bearer " + stale}
+        self.assertEqual(autoclaw_signin._tokens_from_node(node), [])
+
 
 class ClaimMappingTests(unittest.TestCase):
     def _patch_gateway(self, payload):
@@ -128,9 +147,50 @@ class ClaimMappingTests(unittest.TestCase):
         code, result = self._run("run", {"code": 650301, "msg": "not eligible"})
         self.assertEqual((code, result["result"]), (0, "INACTIVE"))
 
-    def test_unauthenticated_maps_to_no_auth(self):
-        code, result = self._run("run", {"code": 410000, "msg": "用户未登录"})
-        self.assertEqual((code, result["result"]), (2, "NO_AUTH"))
+    def test_unauthenticated_falls_back_to_client(self):
+        """旧令牌被服务端作废（410000/401）不再报 NO_AUTH，转客户端兜底。"""
+        with patch.object(autoclaw_signin, "best_token",
+                          return_value=("header.payload.sig", "测试凭据")), \
+             patch.object(autoclaw_signin, "_gateway",
+                          side_effect=autoclaw_signin.AuthError("登录态已失效")), \
+             patch.object(autoclaw_signin, "_clear_cached_token") as clear, \
+             patch.object(autoclaw_signin, "_client_check",
+                          return_value=(0, {"result": "CLAIMED", "report": "客户端已领"})) as fb:
+            code, result = autoclaw_signin.run("run")
+        clear.assert_called_once()
+        fb.assert_called_once()
+        self.assertEqual((code, result["result"]), (0, "CLAIMED"))
+
+    def test_vault_token_rejected_goes_straight_to_client(self):
+        """凭据文件令牌刚被拒就不再重读凭据文件，也不清别人的缓存。"""
+        with patch.object(autoclaw_signin, "best_token",
+                          return_value=("header.payload.sig",
+                                        "客户端凭据（account-credentials.enc，已缓存）")), \
+             patch.object(autoclaw_signin, "_gateway",
+                          side_effect=autoclaw_signin.AuthError("登录态已失效")), \
+             patch.object(autoclaw_signin, "_clear_cached_token") as clear, \
+             patch.object(autoclaw_signin, "_client_check",
+                          return_value=(1, {"result": "UNCONFIRMED", "report": "x"})) as fb:
+            code, result = autoclaw_signin.run("run")
+        clear.assert_not_called()
+        fb.assert_called_once()
+        self.assertEqual((code, result["result"]), (1, "UNCONFIRMED"))
+
+    def test_cached_token_rejected_then_vault_token_recovers(self):
+        """缓存令牌 401 → 清缓存重读凭据文件 → 新令牌直签成功，不启动客户端。"""
+        fresh = _make_token(exp=9_999_999_999)
+        with patch.object(autoclaw_signin, "best_token",
+                          side_effect=[("stale", "缓存的登录态（autoclaw-token.json）"),
+                                       (fresh, "客户端凭据（account-credentials.enc，已缓存）")]), \
+             patch.object(autoclaw_signin, "_gateway",
+                          side_effect=[autoclaw_signin.AuthError("登录态已失效"),
+                                       {"code": 0, "data": {"claim_status": "claimed"}}]), \
+             patch.object(autoclaw_signin, "_clear_cached_token") as clear, \
+             patch.object(autoclaw_signin, "_client_check") as fb:
+            code, result = autoclaw_signin.run("status")
+        clear.assert_called_once()
+        fb.assert_not_called()
+        self.assertEqual((code, result["result"]), (0, "ALREADY"))
 
     def test_status_checked_card(self):
         code, result = self._run("status", {"code": 0, "data": {"claim_status": "claimed"}})
